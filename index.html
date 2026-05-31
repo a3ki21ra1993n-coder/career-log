@@ -18,8 +18,21 @@
   <script type="text/babel">
     const { useState } = React;
 
-    const CLIENT_OPTIONS = ["社内", "A社", "B社", "テスト"];
-    const PROJECT_OPTIONS = ["予実管理効率化", "BPO立ち上げ", "社内業務", "フォーム作成", "フォーム作成②"];
+    const DEFAULT_CLIENTS = ["社内", "A社", "B社", "テスト"];
+    const DEFAULT_PROJECTS = ["予実管理効率化", "BPO立ち上げ", "社内業務", "フォーム作成", "フォーム作成②"];
+
+    function loadOptions() {
+      try {
+        const clients = JSON.parse(localStorage.getItem('career_clients')) || DEFAULT_CLIENTS;
+        const projects = JSON.parse(localStorage.getItem('career_projects')) || DEFAULT_PROJECTS;
+        return { clients, projects };
+      } catch { return { clients: DEFAULT_CLIENTS, projects: DEFAULT_PROJECTS }; }
+    }
+
+    function saveOptions(clients, projects) {
+      localStorage.setItem('career_clients', JSON.stringify(clients));
+      localStorage.setItem('career_projects', JSON.stringify(projects));
+    }
 
     const SKILL_TAGS = {
       tool: ["Excel", "Notion", "PCA", "TKC", "アサクラソフト", "PowerPoint", "freee", "どっと原価", "勘定奉行"],
@@ -88,7 +101,9 @@
       return { client: "", project: "", hours: "", tasks: "", selectedTools: [], selectedBusiness: [], thoughts: "", showNewClient: false, showNewProject: false, newClientName: "", newProjectName: "" };
     }
 
-    function EntryCard({ entry, index, total, onChange, onRemove }) {
+    function EntryCard({ entry, index, total, onChange, onRemove, clientOptions, projectOptions }) {
+      const CLIENT_OPTIONS = clientOptions || DEFAULT_CLIENTS;
+      const PROJECT_OPTIONS = projectOptions || DEFAULT_PROJECTS;
       const toggleTag = (type, tag) => {
         const key = type === "tool" ? "selectedTools" : "selectedBusiness";
         const current = entry[key];
@@ -217,15 +232,113 @@
       );
     }
 
+    function SettingsView({ onBack }) {
+      const [opts, setOpts] = useState(loadOptions());
+      const [newClient, setNewClient] = useState("");
+      const [newProject, setNewProject] = useState("");
+
+      const addClient = () => {
+        if (!newClient.trim()) return;
+        const updated = [...opts.clients, newClient.trim()];
+        setOpts(o => ({ ...o, clients: updated }));
+        saveOptions(updated, opts.projects);
+        setNewClient("");
+      };
+
+      const removeClient = (i) => {
+        const updated = opts.clients.filter((_, idx) => idx !== i);
+        setOpts(o => ({ ...o, clients: updated }));
+        saveOptions(updated, opts.projects);
+      };
+
+      const addProject = () => {
+        if (!newProject.trim()) return;
+        const updated = [...opts.projects, newProject.trim()];
+        setOpts(o => ({ ...o, projects: updated }));
+        saveOptions(opts.clients, updated);
+        setNewProject("");
+      };
+
+      const removeProject = (i) => {
+        const updated = opts.projects.filter((_, idx) => idx !== i);
+        setOpts(o => ({ ...o, projects: updated }));
+        saveOptions(opts.clients, updated);
+      };
+
+      const tagStyle = (color) => ({
+        display: "inline-flex", alignItems: "center", gap: 6,
+        padding: "4px 10px", borderRadius: 20, fontSize: 12,
+        background: color + "15", color: color, border: `1px solid ${color}30`,
+        margin: "3px",
+      });
+
+      return (
+        <div style={{ maxWidth: 600, margin: "0 auto" }}>
+          <div style={{ marginBottom: 24 }}>
+            <button onClick={onBack} style={{ fontSize: 12, color: "#6b7280", background: "none", border: "none", cursor: "pointer", fontFamily: "'IBM Plex Mono', monospace", marginBottom: 12 }}>
+              ← 戻る
+            </button>
+            <div style={{ fontSize: 11, fontFamily: "'IBM Plex Mono', monospace", color: "#9ca3af", letterSpacing: "0.1em", marginBottom: 4 }}>SETTINGS</div>
+            <h2 style={{ fontSize: 22, fontWeight: 700, color: "#111827", margin: 0 }}>選択肢の管理</h2>
+          </div>
+
+          <div style={{ marginBottom: 28 }}>
+            <div style={{ fontSize: 12, fontWeight: 600, color: "#374151", fontFamily: "'IBM Plex Mono', monospace", marginBottom: 10 }}>顧客名</div>
+            <div style={{ marginBottom: 10 }}>
+              {opts.clients.map((c, i) => (
+                <span key={i} style={tagStyle("#3b82f6")}>
+                  {c}
+                  <button onClick={() => removeClient(i)} style={{ background: "none", border: "none", cursor: "pointer", color: "#3b82f6", fontSize: 14, lineHeight: 1, padding: 0 }}>×</button>
+                </span>
+              ))}
+            </div>
+            <div style={{ display: "flex", gap: 8 }}>
+              <input type="text" value={newClient} placeholder="新しい顧客名"
+                onChange={e => setNewClient(e.target.value)}
+                onKeyDown={e => e.key === "Enter" && addClient()}
+                style={{ ...inputStyle, flex: 1 }} />
+              <button onClick={addClient} style={{ padding: "10px 16px", borderRadius: 6, background: "#111827", color: "white", border: "none", cursor: "pointer", fontFamily: "'IBM Plex Mono', monospace", fontSize: 12 }}>追加</button>
+            </div>
+          </div>
+
+          <div>
+            <div style={{ fontSize: 12, fontWeight: 600, color: "#374151", fontFamily: "'IBM Plex Mono', monospace", marginBottom: 10 }}>プロジェクト</div>
+            <div style={{ marginBottom: 10 }}>
+              {opts.projects.map((p, i) => (
+                <span key={i} style={tagStyle("#8b5cf6")}>
+                  {p}
+                  <button onClick={() => removeProject(i)} style={{ background: "none", border: "none", cursor: "pointer", color: "#8b5cf6", fontSize: 14, lineHeight: 1, padding: 0 }}>×</button>
+                </span>
+              ))}
+            </div>
+            <div style={{ display: "flex", gap: 8 }}>
+              <input type="text" value={newProject} placeholder="新しいプロジェクト名"
+                onChange={e => setNewProject(e.target.value)}
+                onKeyDown={e => e.key === "Enter" && addProject()}
+                style={{ ...inputStyle, flex: 1 }} />
+              <button onClick={addProject} style={{ padding: "10px 16px", borderRadius: 6, background: "#111827", color: "white", border: "none", cursor: "pointer", fontFamily: "'IBM Plex Mono', monospace", fontSize: 12 }}>追加</button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
     function InputView() {
       const today = new Date().toISOString().split("T")[0];
       const [date, setDate] = useState(today);
       const [entries, setEntries] = useState([emptyEntry()]);
       const [saved, setSaved] = useState(false);
+      const [opts, setOpts] = useState(loadOptions());
 
       const updateEntry = (i, val) => setEntries(es => es.map((e, idx) => idx === i ? val : e));
       const addEntry = () => setEntries(es => [...es, emptyEntry()]);
       const removeEntry = (i) => setEntries(es => es.filter((_, idx) => idx !== i));
+
+      const handleClear = () => {
+        setDate(new Date().toISOString().split("T")[0]);
+        setEntries([emptyEntry()]);
+        setSaved(false);
+      };
 
       const buildCopyText = () => {
         const header = `【キャリアログ】\n日付：${date}\n件数：${entries.length}件\n`;
@@ -289,7 +402,17 @@
             ＋ 業務を追加
           </button>
 
-          <button onClick={handleCopy}
+          <button onClick={handleClear}
+        style={{
+          width: "100%", padding: "11px", borderRadius: 8, marginBottom: 10,
+          background: "white", color: "#6b7280", fontSize: 13, fontWeight: 500,
+          border: "1px solid #e5e7eb", cursor: "pointer",
+          fontFamily: "'IBM Plex Mono', monospace",
+        }}>
+        🗑️  入力をクリア
+      </button>
+
+      <button onClick={handleCopy}
             style={{
               width: "100%", padding: "13px", borderRadius: 8,
               background: saved ? "#16a34a" : "#111827",
@@ -434,6 +557,7 @@
 
     function App() {
       const [tab, setTab] = useState("input");
+      const [showSettings, setShowSettings] = useState(false);
 
       return (
         <div style={{ minHeight: "100vh", background: "#fff" }}>
@@ -442,24 +566,33 @@
               <div style={{ fontSize: 13, fontWeight: 700, fontFamily: "'IBM Plex Mono', monospace", color: "#111827", letterSpacing: "0.04em" }}>
                 CAREER LOG
               </div>
-              <div style={{ display: "flex", background: "#f3f4f6", borderRadius: 6, padding: 3 }}>
-                {[{ key: "input", label: "記録する" }, { key: "analysis", label: "振り返る" }].map(t => (
-                  <button key={t.key} onClick={() => setTab(t.key)}
-                    style={{
-                      padding: "5px 16px", borderRadius: 4, fontSize: 12,
-                      fontFamily: "'IBM Plex Mono', monospace",
-                      cursor: "pointer", border: "none",
-                      background: tab === t.key ? "white" : "transparent",
-                      color: tab === t.key ? "#111827" : "#9ca3af",
-                      fontWeight: tab === t.key ? 600 : 400,
-                      boxShadow: tab === t.key ? "0 1px 3px rgba(0,0,0,0.08)" : "none",
-                    }}>{t.label}</button>
-                ))}
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                {!showSettings && (
+                  <div style={{ display: "flex", background: "#f3f4f6", borderRadius: 6, padding: 3 }}>
+                    {[{ key: "input", label: "記録する" }, { key: "analysis", label: "振り返る" }].map(t => (
+                      <button key={t.key} onClick={() => setTab(t.key)}
+                        style={{
+                          padding: "5px 16px", borderRadius: 4, fontSize: 12,
+                          fontFamily: "'IBM Plex Mono', monospace",
+                          cursor: "pointer", border: "none",
+                          background: tab === t.key ? "white" : "transparent",
+                          color: tab === t.key ? "#111827" : "#9ca3af",
+                          fontWeight: tab === t.key ? 600 : 400,
+                          boxShadow: tab === t.key ? "0 1px 3px rgba(0,0,0,0.08)" : "none",
+                        }}>{t.label}</button>
+                    ))}
+                  </div>
+                )}
+                <button onClick={() => setShowSettings(s => !s)}
+                  style={{ fontSize: 18, background: "none", border: "none", cursor: "pointer", color: showSettings ? "#111827" : "#9ca3af", padding: "4px" }}>
+                  ⚙️
+                </button>
               </div>
             </div>
           </div>
           <div style={{ padding: "32px 24px" }}>
-            {tab === "input" ? <InputView /> : <AnalysisView />}
+            {showSettings ? <SettingsView onBack={() => setShowSettings(false)} /> :
+              tab === "input" ? <InputView /> : <AnalysisView />}
           </div>
         </div>
       );
