@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Career Log</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Noto+Sans+JP:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #fff; font-family: 'Noto Sans JP', sans-serif; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="text/babel">
+    const { useState } = React;
+
+    const CLIENT_OPTIONS = ["社内", "A社", "B社", "テスト"];
+    const PROJECT_OPTIONS = ["予実管理効率化", "BPO立ち上げ", "社内業務", "フォーム作成", "フォーム作成②"];
+
+    const SKILL_TAGS = {
+      tool: ["Excel", "Notion", "PCA", "TKC", "アサクラソフト", "PowerPoint", "freee", "どっと原価", "勘定奉行"],
+      business: ["ヒアリング", "フロー設計", "資料作成", "議事録", "業務分析", "データ整理", "レポーティング", "クライアント対応", "課題整理", "仕組み化"],
+    };
+
+    const SAMPLE_DATA = [
+      { date: "2026-05-26", client: "A社", project: "予実管理効率化", hours: 3, tasks: "クライアントヒアリング実施。部門ごとの予実フローを整理", tools: ["Excel", "Notion"], business: ["ヒアリング", "フロー設計", "業務分析"], thoughts: "経理と営業で数字の粒度が違う。橋渡しが必要" },
+      { date: "2026-05-27", client: "B社", project: "BPO立ち上げ", hours: 4, tasks: "経理フロー設計のドキュメント作成", tools: ["Notion", "Excel"], business: ["フロー設計", "資料作成", "仕組み化"], thoughts: "" },
+      { date: "2026-05-28", client: "A社", project: "予実管理効率化", hours: 2, tasks: "PCA連携の仕様確認。担当者に追加ヒアリング", tools: ["PCA", "Notion"], business: ["ヒアリング", "業務分析", "議事録"], thoughts: "ツール間の連携よりも運用ルールが課題" },
+      { date: "2026-05-29", client: "B社", project: "BPO立ち上げ", hours: 3.5, tasks: "月次レポートフォーマット作成", tools: ["Excel", "PowerPoint"], business: ["資料作成", "データ整理", "レポーティング"], thoughts: "" },
+      { date: "2026-05-30", client: "社内", project: "社内業務", hours: 1, tasks: "週次定例MTG参加", tools: ["Notion"], business: ["課題整理", "クライアント対応"], thoughts: "" },
+    ];
+
+    const PROJECT_COLORS = {
+      "予実管理効率化": "#3b82f6",
+      "BPO立ち上げ": "#8b5cf6",
+      "社内業務": "#6b7280",
+    };
+
+    const labelStyle = {
+      display: "block", fontSize: 12, fontWeight: 600, color: "#374151",
+      marginBottom: 6, fontFamily: "'IBM Plex Mono', monospace", letterSpacing: "0.04em",
+    };
+
+    const inputStyle = {
+      width: "100%", padding: "10px 12px", borderRadius: 6,
+      border: "1px solid #e5e7eb", fontSize: 13, color: "#111827",
+      fontFamily: "'Noto Sans JP', sans-serif",
+      outline: "none", background: "white",
+    };
+
+    const selectStyle = {
+      ...inputStyle,
+      WebkitAppearance: "none",
+      appearance: "none",
+      paddingRight: 28,
+      cursor: "pointer",
+    };
+
+    function TagBadge({ label, color = "#374151", small = false }) {
+      return (
+        <span style={{
+          display: "inline-block",
+          padding: small ? "1px 6px" : "2px 8px",
+          borderRadius: "4px",
+          fontSize: small ? "10px" : "11px",
+          fontWeight: 500,
+          background: color + "18",
+          color: color,
+          border: `1px solid ${color}30`,
+          fontFamily: "'IBM Plex Mono', monospace",
+        }}>{label}</span>
+      );
+    }
+
+    function SectionTitle({ children }) {
+      return (
+        <div style={{ fontSize: 10, fontFamily: "'IBM Plex Mono', monospace", color: "#9ca3af", letterSpacing: "0.1em", marginBottom: 10 }}>
+          {children}
+        </div>
+      );
+    }
+
+    function emptyEntry() {
+      return { client: "", project: "", hours: "", tasks: "", selectedTools: [], selectedBusiness: [], thoughts: "", showNewClient: false, showNewProject: false, newClientName: "", newProjectName: "" };
+    }
+
+    function EntryCard({ entry, index, total, onChange, onRemove }) {
+      const toggleTag = (type, tag) => {
+        const key = type === "tool" ? "selectedTools" : "selectedBusiness";
+        const current = entry[key];
+        onChange({ ...entry, [key]: current.includes(tag) ? current.filter(t => t !== tag) : [...current, tag] });
+      };
+
+      const handleClientChange = (e) => {
+        const val = e.target.value;
+        if (val === "__new__") {
+          onChange({ ...entry, client: "", showNewClient: true });
+        } else {
+          onChange({ ...entry, client: val, showNewClient: false, newClientName: "" });
+        }
+      };
+
+      const handleProjectChange = (e) => {
+        const val = e.target.value;
+        if (val === "__new__") {
+          onChange({ ...entry, project: "", showNewProject: true });
+        } else {
+          onChange({ ...entry, project: val, showNewProject: false, newProjectName: "" });
+        }
+      };
+
+      return (
+        <div style={{ border: "1px solid #e5e7eb", borderRadius: 10, padding: "16px", marginBottom: 14, background: "#fafafa" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
+            <span style={{ fontSize: 11, fontFamily: "'IBM Plex Mono', monospace", color: "#9ca3af" }}>
+              ENTRY {index + 1} / {total}
+            </span>
+            {total > 1 && (
+              <button onClick={onRemove} style={{ fontSize: 11, color: "#ef4444", background: "none", border: "none", cursor: "pointer" }}>
+                削除
+              </button>
+            )}
+          </div>
+
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 100px", gap: 10, marginBottom: 12 }}>
+            <div>
+              <label style={labelStyle}>顧客名</label>
+              <select value={entry.showNewClient ? "__new__" : entry.client} onChange={handleClientChange} style={selectStyle}>
+                <option value="">選択してください</option>
+                {CLIENT_OPTIONS.map(o => <option key={o} value={o}>{o}</option>)}
+                <option value="__new__">＋ 新規追加</option>
+              </select>
+              {entry.showNewClient && (
+                <input type="text" value={entry.newClientName} placeholder="新しい顧客名を入力"
+                  onChange={e => onChange({ ...entry, client: e.target.value, newClientName: e.target.value })}
+                  style={{ ...inputStyle, marginTop: 6, borderColor: "#f59e0b", background: "#fffbeb" }} />
+              )}
+            </div>
+            <div>
+              <label style={labelStyle}>時間（h）</label>
+              <input type="number" value={entry.hours} placeholder="1.5"
+                min="0" max="24" step="0.5"
+                onChange={e => onChange({ ...entry, hours: e.target.value })}
+                style={inputStyle} />
+            </div>
+          </div>
+
+          <div style={{ marginBottom: 12 }}>
+            <label style={labelStyle}>プロジェクト / 業務</label>
+            <select value={entry.showNewProject ? "__new__" : entry.project} onChange={handleProjectChange} style={selectStyle}>
+              <option value="">選択してください</option>
+              {PROJECT_OPTIONS.map(o => <option key={o} value={o}>{o}</option>)}
+              <option value="__new__">＋ 新規追加</option>
+            </select>
+            {entry.showNewProject && (
+              <input type="text" value={entry.newProjectName} placeholder="新しいプロジェクト名を入力"
+                onChange={e => onChange({ ...entry, project: e.target.value, newProjectName: e.target.value })}
+                style={{ ...inputStyle, marginTop: 6, borderColor: "#f59e0b", background: "#fffbeb" }} />
+            )}
+          </div>
+
+          <div style={{ marginBottom: 12 }}>
+            <label style={labelStyle}>やったこと <span style={{ color: "#ef4444" }}>*</span></label>
+            <textarea value={entry.tasks} placeholder="箇条書きでもOK"
+              onChange={e => onChange({ ...entry, tasks: e.target.value })}
+              style={{ ...inputStyle, height: 80, resize: "vertical" }} />
+          </div>
+
+          <div style={{ marginBottom: 12 }}>
+            <label style={labelStyle}>使ったツール</label>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 5, marginTop: 6 }}>
+              {SKILL_TAGS.tool.map(tag => (
+                <button key={tag} onClick={() => toggleTag("tool", tag)}
+                  style={{
+                    padding: "3px 9px", borderRadius: 4, fontSize: 11,
+                    fontFamily: "'IBM Plex Mono', monospace",
+                    cursor: "pointer", border: "1px solid", transition: "all 0.15s",
+                    background: entry.selectedTools.includes(tag) ? "#111827" : "white",
+                    color: entry.selectedTools.includes(tag) ? "white" : "#374151",
+                    borderColor: entry.selectedTools.includes(tag) ? "#111827" : "#d1d5db",
+                  }}>{tag}</button>
+              ))}
+            </div>
+          </div>
+
+          <div style={{ marginBottom: 12 }}>
+            <label style={labelStyle}>業務スキル</label>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 5, marginTop: 6 }}>
+              {SKILL_TAGS.business.map(tag => (
+                <button key={tag} onClick={() => toggleTag("business", tag)}
+                  style={{
+                    padding: "3px 9px", borderRadius: 4, fontSize: 11,
+                    fontFamily: "'IBM Plex Mono', monospace",
+                    cursor: "pointer", border: "1px solid", transition: "all 0.15s",
+                    background: entry.selectedBusiness.includes(tag) ? "#6b21a8" : "white",
+                    color: entry.selectedBusiness.includes(tag) ? "white" : "#374151",
+                    borderColor: entry.selectedBusiness.includes(tag) ? "#6b21a8" : "#d1d5db",
+                  }}>{tag}</button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label style={labelStyle}>
+              気づき・考えたこと
+              <span style={{ fontSize: 10, color: "#9ca3af", marginLeft: 6, fontWeight: 400 }}>任意</span>
+            </label>
+            <textarea value={entry.thoughts} placeholder="工夫したこと、感じた課題など"
+              onChange={e => onChange({ ...entry, thoughts: e.target.value })}
+              style={{ ...inputStyle, height: 60, resize: "vertical" }} />
+          </div>
+        </div>
+      );
+    }
+
+    function InputView() {
+      const today = new Date().toISOString().split("T")[0];
+      const [date, setDate] = useState(today);
+      const [entries, setEntries] = useState([emptyEntry()]);
+      const [saved, setSaved] = useState(false);
+
+      const updateEntry = (i, val) => setEntries(es => es.map((e, idx) => idx === i ? val : e));
+      const addEntry = () => setEntries(es => [...es, emptyEntry()]);
+      const removeEntry = (i) => setEntries(es => es.filter((_, idx) => idx !== i));
+
+      const buildCopyText = () => {
+        const header = `【キャリアログ】\n日付：${date}\n件数：${entries.length}件\n`;
+        const blocks = entries.map((e, i) => {
+          const lines = [
+            `--- エントリ${i + 1} ---`,
+            `顧客名：${e.client || "未記入"}`,
+            `プロジェクト：${e.project || "未記入"}`,
+            `作業時間：${e.hours ? e.hours + "h" : "未記入"}`,
+            `やったこと：${e.tasks || "未記入"}`,
+            `使ったツール：${e.selectedTools.length ? e.selectedTools.join("、") : "なし"}`,
+            `業務スキル：${e.selectedBusiness.length ? e.selectedBusiness.join("、") : "なし"}`,
+          ];
+          if (e.thoughts) lines.push(`気づき：${e.thoughts}`);
+          return lines.join("\n");
+        });
+        return header + "\n" + blocks.join("\n\n") + "\n\nこれをNotionのキャリアログDBに登録してください。";
+      };
+
+      const handleCopy = async () => {
+        const text = buildCopyText();
+        try {
+          await navigator.clipboard.writeText(text);
+        } catch {
+          const el = document.createElement("textarea");
+          el.value = text;
+          document.body.appendChild(el);
+          el.select();
+          document.execCommand("copy");
+          document.body.removeChild(el);
+        }
+        setSaved(true);
+        setTimeout(() => setSaved(false), 3000);
+      };
+
+      return (
+        <div style={{ maxWidth: 600, margin: "0 auto" }}>
+          <div style={{ marginBottom: 20 }}>
+            <div style={{ fontSize: 11, fontFamily: "'IBM Plex Mono', monospace", color: "#9ca3af", letterSpacing: "0.1em", marginBottom: 4 }}>DAILY LOG</div>
+            <h2 style={{ fontSize: 22, fontWeight: 700, color: "#111827", margin: "0 0 16px" }}>今日の記録</h2>
+            <div>
+              <label style={labelStyle}>日付</label>
+              <input type="date" value={date} onChange={e => setDate(e.target.value)}
+                style={{ ...inputStyle, maxWidth: 180 }} />
+            </div>
+          </div>
+
+          {entries.map((entry, i) => (
+            <EntryCard key={i} entry={entry} index={i} total={entries.length}
+              onChange={val => updateEntry(i, val)}
+              onRemove={() => removeEntry(i)} />
+          ))}
+
+          <button onClick={addEntry}
+            style={{
+              width: "100%", padding: "10px", borderRadius: 8, marginBottom: 16,
+              background: "white", color: "#6b7280", fontSize: 13, fontWeight: 500,
+              border: "1px dashed #d1d5db", cursor: "pointer",
+              fontFamily: "'IBM Plex Mono', monospace",
+            }}>
+            ＋ 業務を追加
+          </button>
+
+          <button onClick={handleCopy}
+            style={{
+              width: "100%", padding: "13px", borderRadius: 8,
+              background: saved ? "#16a34a" : "#111827",
+              color: "white", fontSize: 14, fontWeight: 600,
+              border: "none", cursor: "pointer",
+              fontFamily: "'IBM Plex Mono', monospace",
+              transition: "background 0.2s",
+            }}>
+            {saved ? `✓ ${entries.length}件コピー完了　Claudeに貼り付けてください` : `📋  ${entries.length}件をコピーしてClaudeに送る`}
+          </button>
+
+          {saved && (
+            <div style={{
+              marginTop: 12, padding: "10px 14px", borderRadius: 8,
+              background: "#f0fdf4", border: "1px solid #bbf7d0",
+              fontSize: 12, color: "#15803d", lineHeight: 1.6,
+            }}>
+              Claudeのチャットを開いて貼り付けてください。<br />
+              Claudeが自動でNotionに登録します。
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    function AnalysisView() {
+      const data = SAMPLE_DATA;
+      const toolCount = {};
+      const bizCount = {};
+      const projectCount = {};
+
+      data.forEach(d => {
+        d.tools.forEach(t => { toolCount[t] = (toolCount[t] || 0) + 1; });
+        d.business.forEach(b => { bizCount[b] = (bizCount[b] || 0) + 1; });
+        projectCount[d.project] = (projectCount[d.project] || 0) + 1;
+      });
+
+      const topTools = Object.entries(toolCount).sort((a, b) => b[1] - a[1]).slice(0, 6);
+      const topBiz = Object.entries(bizCount).sort((a, b) => b[1] - a[1]).slice(0, 6);
+      const projects = Object.entries(projectCount).sort((a, b) => b[1] - a[1]);
+      const total = data.length;
+      const totalHours = data.reduce((s, d) => s + (d.hours || 0), 0);
+
+      return (
+        <div style={{ maxWidth: 680, margin: "0 auto" }}>
+          <div style={{ marginBottom: 24 }}>
+            <div style={{ fontSize: 11, fontFamily: "'IBM Plex Mono', monospace", color: "#9ca3af", letterSpacing: "0.1em", marginBottom: 4 }}>CAREER LOG</div>
+            <h2 style={{ fontSize: 22, fontWeight: 700, color: "#111827", margin: "0 0 16px" }}>活動サマリー</h2>
+          </div>
+
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 12, marginBottom: 24 }}>
+            {[
+              { label: "記録日数", value: total, unit: "日" },
+              { label: "関与プロジェクト", value: projects.length, unit: "件" },
+              { label: "総作業時間", value: totalHours, unit: "h" },
+            ].map(s => (
+              <div key={s.label} style={{ background: "#f9fafb", borderRadius: 8, padding: "16px", border: "1px solid #f3f4f6" }}>
+                <div style={{ fontSize: 10, fontFamily: "'IBM Plex Mono', monospace", color: "#9ca3af", marginBottom: 6 }}>{s.label}</div>
+                <div style={{ fontSize: 26, fontWeight: 800, color: "#111827", lineHeight: 1 }}>
+                  {s.value}<span style={{ fontSize: 12, fontWeight: 500, color: "#6b7280", marginLeft: 2 }}>{s.unit}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div style={{ marginBottom: 24 }}>
+            <SectionTitle>プロジェクト配分</SectionTitle>
+            {projects.map(([name, count]) => (
+              <div key={name} style={{ marginBottom: 10 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4 }}>
+                  <span style={{ fontSize: 13, color: "#374151", fontWeight: 500 }}>{name}</span>
+                  <span style={{ fontSize: 12, fontFamily: "'IBM Plex Mono', monospace", color: "#6b7280" }}>{count}日</span>
+                </div>
+                <div style={{ height: 6, background: "#f3f4f6", borderRadius: 3, overflow: "hidden" }}>
+                  <div style={{ height: "100%", borderRadius: 3, background: PROJECT_COLORS[name] || "#6b7280", width: `${(count / total) * 100}%` }} />
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginBottom: 24 }}>
+            <div>
+              <SectionTitle>よく使ったツール</SectionTitle>
+              {topTools.map(([tag, count]) => (
+                <div key={tag} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+                  <TagBadge label={tag} color="#111827" small />
+                  <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                    <div style={{ width: 60, height: 3, background: "#f3f4f6", borderRadius: 2, overflow: "hidden" }}>
+                      <div style={{ height: "100%", background: "#111827", width: `${(count / topTools[0][1]) * 100}%`, borderRadius: 2 }} />
+                    </div>
+                    <span style={{ fontSize: 11, fontFamily: "'IBM Plex Mono', monospace", color: "#9ca3af", width: 20 }}>{count}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div>
+              <SectionTitle>よく使った業務スキル</SectionTitle>
+              {topBiz.map(([tag, count]) => (
+                <div key={tag} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+                  <TagBadge label={tag} color="#6b21a8" small />
+                  <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                    <div style={{ width: 60, height: 3, background: "#f3f4f6", borderRadius: 2, overflow: "hidden" }}>
+                      <div style={{ height: "100%", background: "#6b21a8", width: `${(count / topBiz[0][1]) * 100}%`, borderRadius: 2 }} />
+                    </div>
+                    <span style={{ fontSize: 11, fontFamily: "'IBM Plex Mono', monospace", color: "#9ca3af", width: 20 }}>{count}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <SectionTitle>最近の記録</SectionTitle>
+            {data.slice(0, 5).map((d, i) => (
+              <div key={i} style={{ padding: "12px 14px", background: "#f9fafb", borderRadius: 8, border: "1px solid #f3f4f6", marginBottom: 8 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
+                  <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                    <span style={{ fontSize: 11, fontFamily: "'IBM Plex Mono', monospace", color: "#9ca3af" }}>{d.date}</span>
+                    {d.client && <span style={{ fontSize: 11, fontFamily: "'IBM Plex Mono', monospace", color: "#6b7280" }}>{d.client}</span>}
+                  </div>
+                  <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                    {d.hours && <span style={{ fontSize: 11, fontFamily: "'IBM Plex Mono', monospace", color: "#9ca3af" }}>{d.hours}h</span>}
+                    <TagBadge label={d.project} color={PROJECT_COLORS[d.project] || "#6b7280"} small />
+                  </div>
+                </div>
+                <div style={{ fontSize: 13, color: "#374151", marginBottom: 6, lineHeight: 1.5 }}>{d.tasks}</div>
+                {d.thoughts && (
+                  <div style={{ fontSize: 12, color: "#6b7280", fontStyle: "italic", borderLeft: "2px solid #e5e7eb", paddingLeft: 8 }}>
+                    💡 {d.thoughts}
+                  </div>
+                )}
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginTop: 6 }}>
+                  {d.tools.map(t => <TagBadge key={t} label={t} color="#111827" small />)}
+                  {d.business.map(b => <TagBadge key={b} label={b} color="#6b21a8" small />)}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    function App() {
+      const [tab, setTab] = useState("input");
+
+      return (
+        <div style={{ minHeight: "100vh", background: "#fff" }}>
+          <div style={{ borderBottom: "1px solid #f3f4f6", padding: "0 24px" }}>
+            <div style={{ maxWidth: 680, margin: "0 auto", display: "flex", alignItems: "center", justifyContent: "space-between", height: 52 }}>
+              <div style={{ fontSize: 13, fontWeight: 700, fontFamily: "'IBM Plex Mono', monospace", color: "#111827", letterSpacing: "0.04em" }}>
+                CAREER LOG
+              </div>
+              <div style={{ display: "flex", background: "#f3f4f6", borderRadius: 6, padding: 3 }}>
+                {[{ key: "input", label: "記録する" }, { key: "analysis", label: "振り返る" }].map(t => (
+                  <button key={t.key} onClick={() => setTab(t.key)}
+                    style={{
+                      padding: "5px 16px", borderRadius: 4, fontSize: 12,
+                      fontFamily: "'IBM Plex Mono', monospace",
+                      cursor: "pointer", border: "none",
+                      background: tab === t.key ? "white" : "transparent",
+                      color: tab === t.key ? "#111827" : "#9ca3af",
+                      fontWeight: tab === t.key ? 600 : 400,
+                      boxShadow: tab === t.key ? "0 1px 3px rgba(0,0,0,0.08)" : "none",
+                    }}>{t.label}</button>
+                ))}
+              </div>
+            </div>
+          </div>
+          <div style={{ padding: "32px 24px" }}>
+            {tab === "input" ? <InputView /> : <AnalysisView />}
+          </div>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>
